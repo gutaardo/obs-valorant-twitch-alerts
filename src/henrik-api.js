@@ -52,12 +52,92 @@ function extractPlayerStatsFromMatch(matchObj, riotName, riotTag) {
   const deaths = stats.deaths ?? 0;
   const assists = stats.assists ?? 0;
   const acs = Math.round((stats.score || 0) / totalRounds);
+  const kd = Number((kills / Math.max(1, deaths)).toFixed(2));
 
   const headshots = stats.headshots || 0;
   const bodyshots = stats.bodyshots || 0;
   const legshots = stats.legshots || 0;
   const totalShots = headshots + bodyshots + legshots;
   const hsPercent = totalShots > 0 ? Math.round((headshots / totalShots) * 100) : 0;
+
+  const damageMade = me.damage_made ?? null;
+  const damageReceived = me.damage_received ?? null;
+  const adr = damageMade !== null ? Math.round(damageMade / totalRounds) : null;
+  const ddDelta =
+    damageMade !== null && damageReceived !== null
+      ? Math.round((damageMade - damageReceived) / totalRounds)
+      : null;
+
+  // Match & team placement (MVP detection by combat score)
+  const sortedAll = [...matchObj.players.all_players].sort(
+    (a, b) => (b.stats?.score || 0) - (a.stats?.score || 0)
+  );
+  const placement = sortedAll.findIndex((p) => p.puuid === me.puuid) + 1;
+  const sortedTeam = sortedAll.filter((p) => (p.team || '').toLowerCase() === myTeamKey);
+  const teamPlacement = sortedTeam.findIndex((p) => p.puuid === me.puuid) + 1;
+  let mvpBadge = '';
+  if (placement === 1) mvpBadge = 'MATCH MVP';
+  else if (teamPlacement === 1) mvpBadge = 'TEAM MVP';
+  else if (placement > 0) mvpBadge = `#${placement}`;
+
+  // Round-by-round stats: First Kills / First Deaths, KAST%, Multi-kills (3K/4K/ACE)
+  let firstKills = null;
+  let firstDeaths = null;
+  let kastPercent = null;
+  let multiKills = { k3: 0, k4: 0, ace: 0 };
+
+  if (Array.isArray(matchObj.rounds) && matchObj.rounds.length > 0 && me.puuid) {
+    firstKills = 0;
+    firstDeaths = 0;
+    let kastRounds = 0;
+
+    for (const round of matchObj.rounds) {
+      const pStats = Array.isArray(round.player_stats) ? round.player_stats : [];
+      const allKills = [];
+      for (const ps of pStats) {
+        if (Array.isArray(ps.kill_events)) {
+          for (const ev of ps.kill_events) {
+            allKills.push(ev);
+          }
+        }
+      }
+      allKills.sort((a, b) => (a.kill_time_in_round || 0) - (b.kill_time_in_round || 0));
+
+      if (allKills.length > 0) {
+        const firstEv = allKills[0];
+        if (firstEv.killer_puuid === me.puuid) firstKills += 1;
+        if (firstEv.victim_puuid === me.puuid) firstDeaths += 1;
+      }
+
+      const myKillsInRound = allKills.filter((ev) => ev.killer_puuid === me.puuid).length;
+      if (myKillsInRound >= 5) multiKills.ace += 1;
+      else if (myKillsInRound === 4) multiKills.k4 += 1;
+      else if (myKillsInRound === 3) multiKills.k3 += 1;
+
+      const gotAssist = allKills.some(
+        (ev) => Array.isArray(ev.assistants) && ev.assistants.some((a) => a.assistant_puuid === me.puuid)
+      );
+      const deathEv = allKills.find((ev) => ev.victim_puuid === me.puuid);
+      const survived = !deathEv;
+      let traded = false;
+      if (deathEv) {
+        const killerPuuid = deathEv.killer_puuid;
+        const deathTime = deathEv.kill_time_in_round || 0;
+        traded = allKills.some(
+          (ev) =>
+            ev.victim_puuid === killerPuuid &&
+            (ev.kill_time_in_round || 0) >= deathTime &&
+            (ev.kill_time_in_round || 0) - deathTime <= 5000
+        );
+      }
+
+      if (myKillsInRound > 0 || gotAssist || survived || traded) {
+        kastRounds += 1;
+      }
+    }
+
+    kastPercent = Math.round((kastRounds / matchObj.rounds.length) * 100);
+  }
 
   return {
     matchId: matchObj.metadata?.matchid || null,
@@ -68,8 +148,17 @@ function extractPlayerStatsFromMatch(matchObj, riotName, riotTag) {
     deaths,
     assists,
     kda: `${kills}/${deaths}/${assists}`,
+    kd,
     acs,
     hsPercent,
+    adr,
+    ddDelta,
+    kastPercent,
+    firstKills,
+    firstDeaths,
+    placement: placement || null,
+    mvpBadge,
+    multiKills,
     score: myRounds !== null && oppRounds !== null ? `${myRounds} - ${oppRounds}` : ''
   };
 }
@@ -136,8 +225,17 @@ async function fetchLatestCompetitiveResult(config) {
         deaths: stats?.deaths ?? null,
         assists: stats?.assists ?? null,
         kda: stats?.kda || '',
+        kd: stats?.kd ?? null,
         acs: stats?.acs ?? null,
-        hsPercent: stats?.hsPercent ?? null
+        hsPercent: stats?.hsPercent ?? null,
+        adr: stats?.adr ?? null,
+        ddDelta: stats?.ddDelta ?? null,
+        kastPercent: stats?.kastPercent ?? null,
+        firstKills: stats?.firstKills ?? null,
+        firstDeaths: stats?.firstDeaths ?? null,
+        placement: stats?.placement ?? null,
+        mvpBadge: stats?.mvpBadge || '',
+        multiKills: stats?.multiKills || null
       }
     };
   } catch (err) {

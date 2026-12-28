@@ -365,6 +365,9 @@ body {
 }
 
 .gc-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   padding: 4px 10px;
   border-radius: 999px;
   font-family: var(--font-mono);
@@ -372,6 +375,19 @@ body {
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
+}
+
+.pill-agent-icon {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.gc-pill-mvp {
+  background: rgba(245, 158, 11, 0.18);
+  border: 1px solid rgba(251, 191, 36, 0.5);
+  color: var(--gc-gold-bright);
 }
 
 .gc-pill-brand {
@@ -473,6 +489,23 @@ body {
 
 .stat-val.accent-gold {
   color: var(--gc-gold-bright);
+}
+
+.stats-strip-ext {
+  margin-top: 8px;
+  padding-top: 0;
+  border-top: none;
+  gap: 6px;
+}
+
+.stat-cell-ext {
+  padding: 7px 5px;
+  background: rgba(7, 9, 13, 0.58);
+}
+
+.stat-val-ext {
+  font-size: 14px;
+  font-family: var(--font-mono);
 }
 
 /* ==================== RANK GOAL BAR (ROAD TO ASCENDANT) ==================== */

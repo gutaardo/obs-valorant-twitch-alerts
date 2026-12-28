@@ -111,6 +111,14 @@ const server = http.createServer(async (req, res) => {
       'Access-Control-Allow-Origin': '*'
     });
     res.write(': connected\n\n');
+    const keepAlive = setInterval(() => {
+      try {
+        res.write(': ping\n\n');
+      } catch {
+        clearInterval(keepAlive);
+      }
+    }, 20000);
+    res.on('close', () => clearInterval(keepAlive));
     engine.addClient(res);
     return;
   }
@@ -154,6 +162,14 @@ const server = http.createServer(async (req, res) => {
     } catch (err) {
       return sendJson(res, 400, { ok: false, error: err.message });
     }
+  }
+
+  if (req.method === 'POST' && pathname === '/api/replay-last-match') {
+    const ok = engine.replayLastMatch();
+    return sendJson(res, ok ? 200 : 404, {
+      ok,
+      error: ok ? undefined : 'Aún no hay ninguna partida competitiva cargada'
+    });
   }
 
   if (req.method === 'POST' && pathname === '/api/simulate-live') {

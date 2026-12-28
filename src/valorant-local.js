@@ -144,10 +144,11 @@ async function pollLocalValorant() {
             : 'Valorant abierto (menú)'
     };
   } catch (err) {
+    const is404 = String(err.message || '').includes('404');
     return {
       connected: false,
       status: 'OFFLINE',
-      message: `Cliente local no responde (${err.message})`
+      message: is404 ? 'Valorant cerrado (Riot Client en espera)' : `Cliente local no responde (${err.message})`
     };
   }
 }

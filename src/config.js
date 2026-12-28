@@ -10,16 +10,19 @@ const DEFAULT_CONFIG = {
   region: 'eu',
   henrikApiKey: '',
   useLocalClient: true,
-  pollIntervalMs: 15000,
+  pollIntervalMs: 10000,
   localPollIntervalMs: 3000,
 
   // Twitch-style alert settings
   alertDurationMs: 9000,
+  lossAlertDelayMs: 0,
+  gainAlertDelayMs: 0,
   alertSound: true,
   ttsEnabled: false,
   ttsVoiceLang: 'es-ES',
   showLossAlert: true,
   showGainAlert: true,
+  showExtendedStats: true,
 
   // Customizable texts (supports {rr}, {map}, {score}, {kda}, {agent})
   lossTitle: '¡-{rr} RR PERDIDOS!',

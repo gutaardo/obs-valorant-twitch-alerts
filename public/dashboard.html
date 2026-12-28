@@ -302,7 +302,7 @@
 
       .preview-box {
         width: 100%;
-        height: 460px;
+        height: 540px;
         border-radius: 12px;
         overflow: hidden;
         border: 1px solid var(--border-red);
@@ -370,6 +370,9 @@
             <span id="apiDot" class="dot"></span>
             <span id="apiTxt">HenrikDev API: ...</span>
           </div>
+          <button class="btn-ghost" id="trayBtn" style="display:none; padding: 6px 12px; font-size: 12px;" title="Oculta la ventana sin detener el servidor ni los overlays de OBS">
+            ⬇ Enviar a 2º plano
+          </button>
         </div>
       </header>
 
@@ -427,6 +430,7 @@
               <label class="check"><input type="checkbox" id="alertSound" checked /> Sonido</label>
               <label class="check"><input type="checkbox" id="ttsEnabled" /> Voz TTS</label>
               <label class="check"><input type="checkbox" id="goalEnabled" checked /> Barra de Meta</label>
+              <label class="check"><input type="checkbox" id="showExtendedStats" checked /> Stats estilo Tracker.gg</label>
             </div>
           </div>
 
@@ -438,6 +442,14 @@
               Puedes subir tu propio GIF/imagen y sonido MP3/WAV, o dejarlo vacío para usar los integrados.
             </p>
             <div class="form-grid">
+              <div class="field">
+                <label>Delay Derrota (segundos)</label>
+                <input type="number" id="lossAlertDelaySec" min="0" max="30" step="0.5" value="0" />
+              </div>
+              <div class="field">
+                <label>Delay Victoria (segundos)</label>
+                <input type="number" id="gainAlertDelaySec" min="0" max="30" step="0.5" value="0" />
+              </div>
               <div class="field">
                 <label>Título Derrota (-RR)</label>
                 <input type="text" id="lossTitle" />
@@ -499,9 +511,11 @@
             <div class="btn-row">
               <button class="btn-danger" id="testLossBtn">Probar Alerta Derrota (-24 RR)</button>
               <button class="btn-cyan" id="testGainBtn">Probar Alerta Victoria (+22 RR)</button>
+              <button class="btn-primary" id="replayLastBtn">Re-lanzar última ranked real</button>
               <button class="btn-ghost" id="simLiveOnBtn">Simular Partida en Vivo</button>
               <button class="btn-ghost" id="simLiveOffBtn">Ocultar Barra en Vivo</button>
             </div>
+            <p class="hint" id="lastMatchHint">Última ranked detectada: esperando datos...</p>
             <div class="preview-box">
               <iframe src="/overlay" title="Vista previa OBS"></iframe>
             </div>
@@ -543,6 +557,16 @@
       document.getElementById('urlOverlay').textContent = `${origin}/overlay`;
       document.getElementById('urlAlert').textContent = `${origin}/alert`;
       document.getElementById('urlLive').textContent = `${origin}/live`;
+
+      function setupTrayButton() {
+        const btn = document.getElementById('trayBtn');
+        if (window.pywebview && window.pywebview.api && typeof window.pywebview.api.minimize_to_tray === 'function') {
+          btn.style.display = 'inline-flex';
+          btn.onclick = () => window.pywebview.api.minimize_to_tray();
+        }
+      }
+      window.addEventListener('pywebviewready', setupTrayButton);
+      setupTrayButton();
 
       let hasExistingKey = false;
       let loaded = false;
@@ -586,6 +610,21 @@
         document.getElementById('apiDot').className = `dot ${state.apiStatus.connected ? 'ok' : 'warn'}`;
         document.getElementById('apiTxt').textContent = `HenrikDev: ${state.apiStatus.message}`;
 
+        const lm = state.lastMatch;
+        const lmEl = document.getElementById('lastMatchHint');
+        if (lm && lmEl) {
+          const sign = lm.rrChange > 0 ? '+' : '';
+          const parts = [
+            `${lm.map || 'Valorant'} ${lm.score || ''}`.trim(),
+            `${sign}${lm.rrChange} RR`,
+            lm.agent || '',
+            lm.kda ? `KDA ${lm.kda}` : '',
+            lm.acs != null ? `ACS ${lm.acs}` : '',
+            state.lastMatchDetectedAt ? `(${state.lastMatchDetectedAt})` : ''
+          ].filter(Boolean);
+          lmEl.textContent = `Última ranked real: ${parts.join(' · ')} · Clientes OBS/Panel conectados: ${state.connectedClients ?? 0}`;
+        }
+
         if (!loaded && state.config) {
           loaded = true;
           const c = state.config;
@@ -593,12 +632,15 @@
           document.getElementById('riotTag').value = c.riotTag || '';
           document.getElementById('region').value = c.region || 'eu';
           document.getElementById('alertDurationMs').value = c.alertDurationMs || 9000;
+          document.getElementById('lossAlertDelaySec').value = ((c.lossAlertDelayMs ?? 0) / 1000).toString();
+          document.getElementById('gainAlertDelaySec').value = ((c.gainAlertDelayMs ?? 0) / 1000).toString();
           document.getElementById('useLocalClient').checked = Boolean(c.useLocalClient);
           document.getElementById('showLossAlert').checked = Boolean(c.showLossAlert);
           document.getElementById('showGainAlert').checked = Boolean(c.showGainAlert);
           document.getElementById('alertSound').checked = Boolean(c.alertSound);
           document.getElementById('ttsEnabled').checked = Boolean(c.ttsEnabled);
           document.getElementById('goalEnabled').checked = c.goalEnabled !== false;
+          document.getElementById('showExtendedStats').checked = c.showExtendedStats !== false;
           document.getElementById('goalTier').value = String(c.goalTier || 21);
           document.getElementById('lossTitle').value = c.lossTitle || '';
           document.getElementById('lossSubtitle').value = c.lossSubtitle || '';
@@ -634,12 +676,15 @@
           riotTag: document.getElementById('riotTag').value.trim().replace(/^#/, ''),
           region: document.getElementById('region').value,
           alertDurationMs: Number(document.getElementById('alertDurationMs').value) || 9000,
+          lossAlertDelayMs: Math.max(0, Math.round((Number(document.getElementById('lossAlertDelaySec').value) || 0) * 1000)),
+          gainAlertDelayMs: Math.max(0, Math.round((Number(document.getElementById('gainAlertDelaySec').value) || 0) * 1000)),
           useLocalClient: document.getElementById('useLocalClient').checked,
           showLossAlert: document.getElementById('showLossAlert').checked,
           showGainAlert: document.getElementById('showGainAlert').checked,
           alertSound: document.getElementById('alertSound').checked,
           ttsEnabled: document.getElementById('ttsEnabled').checked,
           goalEnabled: document.getElementById('goalEnabled').checked,
+          showExtendedStats: document.getElementById('showExtendedStats').checked,
           goalTier: Number(document.getElementById('goalTier').value) || 21,
           goalName: document.getElementById('goalTier').selectedOptions[0]?.textContent || 'Ascendente 1',
           lossTitle: document.getElementById('lossTitle').value,
@@ -669,8 +714,20 @@
         toast('Comprobación realizada');
       });
 
-      document.getElementById('testLossBtn').addEventListener('click', () => post('/api/test-alert', { type: 'loss' }));
-      document.getElementById('testGainBtn').addEventListener('click', () => post('/api/test-alert', { type: 'gain' }));
+      document.getElementById('testLossBtn').addEventListener('click', () => {
+        const sec = Number(document.getElementById('lossAlertDelaySec').value) || 0;
+        post('/api/test-alert', { type: 'loss' });
+        toast(sec > 0 ? `Alerta de derrota saldrá en ${sec} s...` : 'Alerta de derrota lanzada');
+      });
+      document.getElementById('testGainBtn').addEventListener('click', () => {
+        const sec = Number(document.getElementById('gainAlertDelaySec').value) || 0;
+        post('/api/test-alert', { type: 'gain' });
+        toast(sec > 0 ? `Alerta de victoria saldrá en ${sec} s...` : 'Alerta de victoria lanzada');
+      });
+      document.getElementById('replayLastBtn').addEventListener('click', async () => {
+        const r = await post('/api/replay-last-match');
+        toast(r.ok ? 'Re-lanzando alerta de tu última ranked real...' : (r.error || 'No hay partida cargada'));
+      });
       document.getElementById('simLiveOnBtn').addEventListener('click', () => {
         post('/api/simulate-live', { active: true, map: 'Ascent', queueName: 'Competitivo', allyScore: 9, enemyScore: 11 });
         toast('Barra de partida en vivo activada');

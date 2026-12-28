@@ -176,11 +176,18 @@ window.TwitchAlertPlayer = (function () {
     } else if (payload.agent) {
       statsCells.push({ label: 'AGENTE', val: payload.agent });
     }
+    if (payload.kd != null) {
+      statsCells.push({
+        label: 'K/D',
+        val: Number(payload.kd).toFixed(2),
+        cls: Number(payload.kd) >= 1 ? 'accent-gain' : 'accent-loss'
+      });
+    }
     if (payload.acs != null) {
       statsCells.push({ label: 'ACS', val: String(payload.acs), cls: 'accent-gold' });
     }
-    if (payload.hsPercent != null) {
-      statsCells.push({ label: 'HEADSHOT', val: `${payload.hsPercent}%` });
+    if (statsCells.length < 4 && payload.hsPercent != null) {
+      statsCells.push({ label: 'HS%', val: `${payload.hsPercent}%` });
     }
     if (statsCells.length < 4 && payload.rankAfter) {
       statsCells.push({
@@ -202,6 +209,74 @@ window.TwitchAlertPlayer = (function () {
         `
       )
       .join('');
+
+    // Tracker.gg-style extended individual stats strip
+    let extStatsHtml = '';
+    if (payload.showExtendedStats !== false) {
+      const extCells = [];
+      if (payload.adr != null) {
+        extCells.push({ label: 'ADR', val: String(payload.adr) });
+      }
+      if (payload.ddDelta != null) {
+        const ddSign = payload.ddDelta > 0 ? '+' : '';
+        extCells.push({
+          label: 'DDΔ',
+          val: `${ddSign}${payload.ddDelta}`,
+          cls: payload.ddDelta >= 0 ? 'accent-gain' : 'accent-loss'
+        });
+      }
+      if (payload.hsPercent != null) {
+        extCells.push({ label: 'HS%', val: `${payload.hsPercent}%` });
+      }
+      if (payload.kastPercent != null) {
+        extCells.push({ label: 'KAST', val: `${payload.kastPercent}%` });
+      }
+      if (payload.firstKills != null && payload.firstDeaths != null) {
+        extCells.push({
+          label: 'FK / FD',
+          val: `${payload.firstKills} / ${payload.firstDeaths}`,
+          cls: payload.firstKills >= payload.firstDeaths ? 'accent-gain' : 'accent-loss'
+        });
+      }
+      if (extCells.length > 0) {
+        extStatsHtml = `
+          <div class="stats-strip stats-strip-ext" style="grid-template-columns: repeat(${extCells.length}, 1fr)">
+            ${extCells
+              .map(
+                (c) => `
+                  <div class="stat-cell stat-cell-ext">
+                    <span class="stat-label">${esc(c.label)}</span>
+                    <span class="stat-val stat-val-ext ${c.cls || ''}">${esc(c.val)}</span>
+                  </div>
+                `
+              )
+              .join('')}
+          </div>
+        `;
+      }
+    }
+
+    // Extra Tracker.gg badges (Agent, MVP/#Placement, Multi-kills)
+    const extraPills = [];
+    if (payload.agent) {
+      const iconImg = payload.agentIcon
+        ? `<img class="pill-agent-icon" src="${esc(payload.agentIcon)}" alt="" />`
+        : '';
+      extraPills.push(`<span class="gc-pill gc-pill-brand">${iconImg}${esc(payload.agent)}</span>`);
+    }
+    if (payload.mvpBadge) {
+      const isMvp = payload.mvpBadge.includes('MVP');
+      extraPills.push(`<span class="gc-pill ${isMvp ? 'gc-pill-mvp' : 'gc-pill-brand'}">${esc(payload.mvpBadge)}</span>`);
+    }
+    if (payload.multiKills) {
+      const mkParts = [];
+      if (payload.multiKills.ace > 0) mkParts.push(payload.multiKills.ace > 1 ? `${payload.multiKills.ace}× ACE` : 'ACE');
+      if (payload.multiKills.k4 > 0) mkParts.push(payload.multiKills.k4 > 1 ? `${payload.multiKills.k4}× 4K` : '4K');
+      if (payload.multiKills.k3 > 0) mkParts.push(payload.multiKills.k3 > 1 ? `${payload.multiKills.k3}× 3K` : '3K');
+      if (mkParts.length > 0) {
+        extraPills.push(`<span class="gc-pill gc-pill-mvp">${esc(mkParts.join(' • '))}</span>`);
+      }
+    }
 
     const slashHtml = isLoss
       ? `
@@ -295,12 +370,14 @@ window.TwitchAlertPlayer = (function () {
             <div class="alert-pills">
               <span class="gc-pill gc-pill-brand">GUTACREW • @GUTAARDO16_</span>
               <span class="gc-pill gc-pill-status">${isLoss ? 'DERROTA • RR PERDIDO' : 'VICTORIA • RR GANADO'}</span>
+              ${extraPills.join('')}
             </div>
             <div class="alert-title">${highlightRR(payload.title)}</div>
             <div class="alert-subtitle">${esc(payload.subtitle)}</div>
             <div class="stats-strip" style="grid-template-columns: repeat(${cols}, 1fr)">
               ${statsHtml}
             </div>
+            ${extStatsHtml}
             ${goalHtml}
           </div>
           <div class="alert-progress" id="alertProgress"></div>

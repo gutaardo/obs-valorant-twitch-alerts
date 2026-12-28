@@ -2,5 +2,11 @@ config.json
 node_modules/
 .env
 server.log
+crash.log
 public/uploads/*
 !public/uploads/.gitkeep
+__pycache__/
+*.pyc
+build/
+dist/
+*.spec

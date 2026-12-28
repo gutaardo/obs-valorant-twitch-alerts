@@ -30,8 +30,11 @@ class AlertEngineState {
     };
 
     this.lastSeenMatchId = null;
+    this.lastMatch = null;
+    this.lastMatchDetectedAt = null;
     this.previousLocalState = 'OFFLINE';
     this.postMatchTimers = [];
+    this.pendingAlertTimers = new Set();
     this.localTimer = null;
     this.apiTimer = null;
   }
@@ -93,11 +96,14 @@ class AlertEngineState {
         hasApiKey: Boolean(this.config.henrikApiKey),
         useLocalClient: this.config.useLocalClient,
         alertDurationMs: this.config.alertDurationMs,
+        lossAlertDelayMs: this.config.lossAlertDelayMs,
+        gainAlertDelayMs: this.config.gainAlertDelayMs,
         alertSound: this.config.alertSound,
         ttsEnabled: this.config.ttsEnabled,
         ttsVoiceLang: this.config.ttsVoiceLang,
         showLossAlert: this.config.showLossAlert,
         showGainAlert: this.config.showGainAlert,
+        showExtendedStats: this.config.showExtendedStats !== false,
         lossTitle: this.config.lossTitle,
         lossSubtitle: this.config.lossSubtitle,
         gainTitle: this.config.gainTitle,
@@ -112,7 +118,10 @@ class AlertEngineState {
       },
       localStatus: this.localStatus,
       apiStatus: this.apiStatus,
-      liveMatch: this.liveMatch
+      liveMatch: this.liveMatch,
+      lastMatch: this.lastMatch,
+      lastMatchDetectedAt: this.lastMatchDetectedAt,
+      connectedClients: this.clients.size
     };
   }
 
@@ -183,9 +192,10 @@ class AlertEngineState {
   schedulePostMatchChecks() {
     this.postMatchTimers.forEach((t) => clearTimeout(t));
     this.postMatchTimers = [
-      setTimeout(() => this.pollApi(false), 6000),
-      setTimeout(() => this.pollApi(false), 16000),
-      setTimeout(() => this.pollApi(false), 30000)
+      setTimeout(() => this.pollApi(false), 3000),
+      setTimeout(() => this.pollApi(false), 8000),
+      setTimeout(() => this.pollApi(false), 15000),
+      setTimeout(() => this.pollApi(false), 25000)
     ];
   }
 
@@ -201,10 +211,15 @@ class AlertEngineState {
     const latest = res.latest;
 
     if (latest && latest.matchId) {
+      this.lastMatch = latest;
       if (isInitial || !this.lastSeenMatchId) {
         this.lastSeenMatchId = latest.matchId;
+        this.lastMatchDetectedAt = new Date().toLocaleTimeString('es-ES');
+        console.log(`[${this.lastMatchDetectedAt}] [Match] Última ranked inicial: ${latest.map} (${latest.rrChange > 0 ? '+' : ''}${latest.rrChange} RR) [${latest.matchId}]`);
       } else if (latest.matchId !== this.lastSeenMatchId) {
         this.lastSeenMatchId = latest.matchId;
+        this.lastMatchDetectedAt = new Date().toLocaleTimeString('es-ES');
+        console.log(`[${this.lastMatchDetectedAt}] [Match] ¡NUEVA RANKED DETECTADA! ${latest.map} (${latest.rrChange > 0 ? '+' : ''}${latest.rrChange} RR) -> clientes SSE: ${this.clients.size}`);
         this.emitMatchAlert(latest);
       }
     }
@@ -270,7 +285,7 @@ class AlertEngineState {
     };
   }
 
-  emitMatchAlert(match) {
+  emitMatchAlert(match, { respectDelay = true } = {}) {
     const isLoss = match.rrChange < 0;
     const isGain = match.rrChange > 0;
 
@@ -280,6 +295,11 @@ class AlertEngineState {
 
     const titleTpl = isLoss ? this.config.lossTitle : this.config.gainTitle;
     const subTpl = isLoss ? this.config.lossSubtitle : this.config.gainSubtitle;
+    const rawDelay = isLoss ? this.config.lossAlertDelayMs : this.config.gainAlertDelayMs;
+    const parsedDelay = Number(rawDelay);
+    const delayMs = respectDelay
+      ? Math.max(0, Math.min(30000, Number.isFinite(parsedDelay) ? parsedDelay : 0))
+      : 0;
 
     const payload = {
       id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
@@ -295,8 +315,18 @@ class AlertEngineState {
       deaths: match.deaths,
       assists: match.assists,
       kda: match.kda || (match.kills != null ? `${match.kills}/${match.deaths}/${match.assists}` : ''),
+      kd: match.kd ?? (match.kills != null && match.deaths != null ? Number((match.kills / Math.max(1, match.deaths)).toFixed(2)) : null),
       acs: match.acs,
       hsPercent: match.hsPercent,
+      adr: match.adr ?? null,
+      ddDelta: match.ddDelta ?? null,
+      kastPercent: match.kastPercent ?? null,
+      firstKills: match.firstKills ?? null,
+      firstDeaths: match.firstDeaths ?? null,
+      placement: match.placement ?? null,
+      mvpBadge: match.mvpBadge || '',
+      multiKills: match.multiKills || null,
+      showExtendedStats: this.config.showExtendedStats !== false,
       title: this.formatTemplate(titleTpl, match),
       subtitle: this.formatTemplate(subTpl, match),
       mediaUrl: isLoss ? this.config.lossMediaUrl : this.config.gainMediaUrl,
@@ -308,7 +338,23 @@ class AlertEngineState {
       goal: this.computeGoalProgress(match)
     };
 
-    this.broadcast('twitch_alert', payload);
+    if (delayMs > 0) {
+      const ts = new Date().toLocaleTimeString('es-ES');
+      console.log(`[${ts}] [Alert] Alerta de ${isLoss ? 'derrota' : 'victoria'} (${payload.map} ${payload.rrChange > 0 ? '+' : ''}${payload.rrChange} RR) programada en ${delayMs} ms (clientes SSE: ${this.clients.size})`);
+      const timer = setTimeout(() => {
+        this.pendingAlertTimers.delete(timer);
+        this.broadcast('twitch_alert', payload);
+      }, delayMs);
+      this.pendingAlertTimers.add(timer);
+    } else {
+      this.broadcast('twitch_alert', payload);
+    }
+  }
+
+  replayLastMatch() {
+    if (!this.lastMatch) return false;
+    this.emitMatchAlert(this.lastMatch);
+    return true;
   }
 
   triggerTestAlert(type = 'loss') {
@@ -330,8 +376,17 @@ class AlertEngineState {
         deaths: 13,
         assists: 5,
         kda: '24/13/5',
+        kd: 1.85,
         acs: 286,
-        hsPercent: 31
+        hsPercent: 31,
+        adr: 184,
+        ddDelta: 46,
+        kastPercent: 81,
+        firstKills: 5,
+        firstDeaths: 2,
+        placement: 1,
+        mvpBadge: 'MATCH MVP',
+        multiKills: { k3: 2, k4: 1, ace: 0 }
       });
     } else {
       const rrChange = -24;
@@ -347,8 +402,17 @@ class AlertEngineState {
         deaths: 18,
         assists: 4,
         kda: '14/18/4',
+        kd: 0.78,
         acs: 189,
-        hsPercent: 22
+        hsPercent: 22,
+        adr: 128,
+        ddDelta: -21,
+        kastPercent: 62,
+        firstKills: 2,
+        firstDeaths: 4,
+        placement: 5,
+        mvpBadge: '#5',
+        multiKills: { k3: 1, k4: 0, ace: 0 }
       });
     }
   }
