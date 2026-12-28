@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Alerta Twitch RR — Valorant</title>
+    <link rel="stylesheet" href="/styles/twitch-alert.css" />
+  </head>
+  <body>
+    <div id="alertStage" class="alert-stage"></div>
+
+    <script src="/js/alert-player.js"></script>
+    <script>
+      const stage = document.getElementById('alertStage');
+      const es = new EventSource('/events');
+      es.addEventListener('twitch_alert', (e) => {
+        try {
+          window.TwitchAlertPlayer.enqueue(stage, JSON.parse(e.data));
+        } catch (err) {
+          console.error(err);
+        }
+      });
+    </script>
+  </body>
+</html>

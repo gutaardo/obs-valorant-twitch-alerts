@@ -1,0 +1,53 @@
+SOURCE-AVAILABLE PORTFOLIO LICENSE — ALL RIGHTS RESERVED
+
+Copyright (c) 2026 Diego (@gutaardo16_ / GutaCrew)
+All rights reserved.
+
+This repository is made publicly visible on GitHub strictly for **portfolio,
+code-review, and educational inspection purposes** ("View-Only").
+
+PERMITTED USE:
+- You may view and read the source code and documentation in this repository
+  on GitHub to evaluate the author's engineering work or learn from its
+  architectural concepts.
+
+RESTRICTIONS:
+Without prior express written permission from the copyright holder
+(Diego / @gutaardo16_), you may NOT:
+1. Copy, fork for deployment, host, run, or deploy this Software (or any
+   substantial portion of it) in production, staging, or public environments;
+2. Modify, adapt, rebrand, or create derivative works based on this codebase
+   or its custom artwork (including the GT Ghostface logo, channel avatar,
+   and custom alert visual effects);
+3. Distribute, sublicense, sell, rent, lease, or publish this Software or any
+   part thereof to third parties;
+4. Use this codebase as a template or drop-in clone to launch a competing or
+   rebranded application.
+
+No license or right of any kind is granted beyond public viewing on GitHub,
+whether expressly, by implication, or otherwise.
+
+For inquiries or permission requests, contact @gutaardo16_ via
+https://linktr.ee/gutaardo16_.
+
+----------------------------------------------------------------------------
+THIRD-PARTY INTELLECTUAL PROPERTY NOTICE (RIOT GAMES & TWITCH)
+----------------------------------------------------------------------------
+
+This copyright notice applies strictly to the original source code, architecture,
+and original community artwork created for GUTACREW VALORANT ALERTS. Game assets,
+artwork, character names, rank names, maps, and trademarks related to VALORANT
+are the exclusive property of Riot Games, Inc.
+
+GUTACREW VALORANT ALERTS was created under Riot Games' "Legal Jibber Jabber"
+policy using assets owned by Riot Games. Riot Games does not endorse or sponsor
+this project.
+
+GUTACREW VALORANT ALERTS isn't endorsed by Riot Games and doesn't reflect the
+views or opinions of Riot Games or anyone officially involved in producing or
+managing Riot Games properties. Riot Games, and all associated properties are
+trademarks or registered trademarks of Riot Games, Inc.
+
+Twitch, the Twitch logo, and related marks are trademarks of Twitch Interactive,
+Inc. This project is an independent community application created by @gutaardo16_
+and is not affiliated with or endorsed by Twitch Interactive, Inc.

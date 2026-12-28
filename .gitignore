@@ -1,0 +1,6 @@
+config.json
+node_modules/
+.env
+server.log
+public/uploads/*
+!public/uploads/.gitkeep

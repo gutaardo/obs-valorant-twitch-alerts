@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>GutaCrew Valorant Live + Alerta Twitch</title>
+    <link rel="stylesheet" href="/styles/twitch-alert.css" />
+  </head>
+  <body>
+    <!-- Minimal GutaCrew live match bar (hidden automatically when in menus) -->
+    <div class="live-bar-anchor">
+      <div id="liveBar" class="live-bar">
+        <img class="live-brand-logo" src="/assets/channel-avatar.jpg" alt="gutaardo16_" />
+        <div class="live-indicator">
+          <span class="live-dot"></span>
+          <span id="liveStatusText">EN PARTIDA</span>
+        </div>
+        <div class="live-divider"></div>
+        <div class="live-map-group">
+          <span id="liveMapName" class="live-map-name">ASCENT</span>
+          <span id="liveModeName" class="live-mode-name">COMPETITIVO</span>
+        </div>
+        <div id="liveScoreWrap" class="live-score-box">
+          <span id="scoreAlly" class="live-score-ally">0</span>
+          <span class="live-score-colon">:</span>
+          <span id="scoreEnemy" class="live-score-enemy">0</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Centered GutaCrew Twitch-style RR & Post-Match Stats Alert -->
+    <div id="alertStage" class="alert-stage"></div>
+
+    <script src="/js/alert-player.js"></script>
+    <script>
+      const bar = document.getElementById('liveBar');
+      const stage = document.getElementById('alertStage');
+      const es = new EventSource('/events');
+
+      es.addEventListener('state', (e) => {
+        try {
+          const { liveMatch } = JSON.parse(e.data);
+          if (liveMatch && liveMatch.active) {
+            bar.classList.add('visible');
+            document.getElementById('liveStatusText').textContent =
+              liveMatch.status === 'PREGAME' ? 'SELECCIÓN' : 'EN PARTIDA';
+            document.getElementById('liveMapName').textContent = liveMatch.map || 'VALORANT';
+            document.getElementById('liveModeName').textContent = liveMatch.queueName || 'PARTIDA';
+
+            const scoreWrap = document.getElementById('liveScoreWrap');
+            if (liveMatch.status === 'PREGAME') {
+              scoreWrap.style.display = 'none';
+            } else {
+              scoreWrap.style.display = 'inline-flex';
+              document.getElementById('scoreAlly').textContent = liveMatch.allyScore ?? 0;
+              document.getElementById('scoreEnemy').textContent = liveMatch.enemyScore ?? 0;
+            }
+          } else {
+            bar.classList.remove('visible');
+          }
+        } catch (err) {
+          console.error(err);
+        }
+      });
+
+      es.addEventListener('twitch_alert', (e) => {
+        try {
+          window.TwitchAlertPlayer.enqueue(stage, JSON.parse(e.data));
+        } catch (err) {
+          console.error(err);
+        }
+      });
+    </script>
+  </body>
+</html>

@@ -1,0 +1,12 @@
+{
+  "name": "obs-valorant-twitch-alerts",
+  "version": "2.0.0",
+  "description": "Overlay en vivo de partidas de Valorant + Alertas estilo Twitch de RR perdido/ganado y estadísticas al finalizar la partida",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}
